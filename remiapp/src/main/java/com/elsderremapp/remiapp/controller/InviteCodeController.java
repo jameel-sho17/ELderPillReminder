@@ -7,6 +7,7 @@ import com.elsderremapp.remiapp.service.InviteCodeService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,16 +18,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class InviteCodeController {
     private final InviteCodeService inviteCodeService;
-
+    // Only ELDER can generate code
+    @PreAuthorize("hasRole('ELDER')")
     @PostMapping("/generate")
     public ResponseEntity<InviteCodeResponseDTO> generateCode(
             @RequestBody GenerateInviteRequestDTO dto) {
 
         return ResponseEntity.ok(
-                inviteCodeService.generateInviteCode(dto)
+                inviteCodeService.generateInviteCode()
         );
     }
 
+    // Only CAREGIVER can connect
+    @PreAuthorize("hasRole('CAREGIVER')")
     @PostMapping("/connect")
     public ResponseEntity<String> connectUsingCode(
             @RequestBody ConnectUsingCodeRequestDTO dto) {

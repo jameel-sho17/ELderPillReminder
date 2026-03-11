@@ -12,8 +12,6 @@ import java.util.List;
 @Entity
 @Table(name = "users")
 @Builder
-@Getter
-@Setter
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,6 +31,7 @@ public class User {
     private Role role;
 
     // Firebase device token
+ //   @Column(name = "device_token")
     private String deviceToken;
 
     // Elder -> Medicines

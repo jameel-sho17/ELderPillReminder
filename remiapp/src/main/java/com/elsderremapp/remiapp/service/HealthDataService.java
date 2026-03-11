@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
-@Service
+    @Service
     @RequiredArgsConstructor
     public class HealthDataService {
     private final HealthDataRepository healthDataRepository;

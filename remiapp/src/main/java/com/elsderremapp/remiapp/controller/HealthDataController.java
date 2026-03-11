@@ -3,6 +3,8 @@ package com.elsderremapp.remiapp.controller;
 import com.elsderremapp.remiapp.dto.HealthDataRequestDTO;
 import com.elsderremapp.remiapp.dto.HealthDataResponseDTO;
 import com.elsderremapp.remiapp.model.HealthData;
+import com.elsderremapp.remiapp.model.User;
+import com.elsderremapp.remiapp.service.CurrentUserService;
 import com.elsderremapp.remiapp.service.HealthDataService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,19 +17,20 @@ import java.util.List;
 @RequiredArgsConstructor
 public class HealthDataController {
     private final HealthDataService healthDataService;
-
-    @PostMapping("/{elderId}")
+    private final CurrentUserService currentUserService;
+    @PostMapping
     public HealthDataResponseDTO createHealthData(
-            @PathVariable Long elderId,
             @RequestBody HealthDataRequestDTO request) {
 
-        return healthDataService.createHealthData(elderId, request);
+        User user = currentUserService.getCurrentUser();
+        return healthDataService.createHealthData(user.getId(), request);
     }
 
-    @GetMapping("/{elderId}")
-    public List<HealthDataResponseDTO> getHealthHistory(
-            @PathVariable Long elderId) {
+    @GetMapping("/my")
+    public List<HealthDataResponseDTO> getHealthHistory() {
 
-        return healthDataService.getHealthHistory(elderId);
+
+        User user = currentUserService.getCurrentUser();
+        return healthDataService.getHealthHistory(user.getId());
     }
 }

@@ -2,7 +2,9 @@ package com.elsderremapp.remiapp.controller;
 
 import com.elsderremapp.remiapp.dto.CaregiverLinkRequestDTO;
 import com.elsderremapp.remiapp.dto.CaregiverLinkResponseDTO;
+import com.elsderremapp.remiapp.model.User;
 import com.elsderremapp.remiapp.service.CaregiverLinkService;
+import com.elsderremapp.remiapp.service.CurrentUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,22 +17,23 @@ import java.util.List;
 public class CaregiverLinkController {
 
     private final CaregiverLinkService caregiverLinkService;
+    private final CurrentUserService currentUserService;
 
-    @GetMapping("/elder/{elderId}")
+    @GetMapping("/my-elders")
     public ResponseEntity<List<CaregiverLinkResponseDTO>>
-    getCaregiversForElder(@PathVariable Long elderId) {
-
+    getCaregiversForElder() {
+        User user = currentUserService.getCurrentUser();
         return ResponseEntity.ok(
-                caregiverLinkService.getCaregiversForElder(elderId)
+                caregiverLinkService.getCaregiversForElder(user.getId())
         );
     }
 
-    @GetMapping("/caregiver/{caregiverId}")
+    @GetMapping("/my-caregivers")
     public ResponseEntity<List<CaregiverLinkResponseDTO>>
-    getEldersForCaregiver(@PathVariable Long caregiverId) {
-
+    getEldersForCaregiver() {
+        User user = currentUserService.getCurrentUser();
         return ResponseEntity.ok(
-                caregiverLinkService.getEldersForCaregiver(caregiverId)
+                caregiverLinkService.getEldersForCaregiver(user.getId())
         );
     }
     @DeleteMapping("/disconnect")

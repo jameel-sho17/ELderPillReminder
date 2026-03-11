@@ -1,11 +1,17 @@
 package com.elsderremapp.remiapp.service;
 
+import com.elsderremapp.remiapp.dto.LoginResponse;
 import com.elsderremapp.remiapp.dto.UserRequestDTO;
 import com.elsderremapp.remiapp.dto.UserResponseDTO;
 import com.elsderremapp.remiapp.exception.ResourceNotFoundException;
+import com.elsderremapp.remiapp.model.Role;
 import com.elsderremapp.remiapp.model.User;
 import com.elsderremapp.remiapp.repository.UserRepository;
+import com.elsderremapp.remiapp.security.JwtService;
+import lombok.Builder;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,14 +20,19 @@ import java.util.List;
     @RequiredArgsConstructor
     public class UserService {
         private final UserRepository userRepository;
-
+        private final PasswordEncoder passwordEncoder;
+        private final JwtService jwtService;
         public UserResponseDTO registerUser(UserRequestDTO request) {
 
             User user = User.builder()
                     .name(request.getName())
                     .email(request.getEmail())
-                    .password(request.getPassword()) // encode later
+
+                    // 🔐 ENCRYPT PASSWORD HERE
+                    .password(passwordEncoder.encode(request.getPassword()))
+
                     .role(request.getRole())
+                    .deviceToken(request.getDeviceToken())
                     .build();
 
             User savedUser = userRepository.save(user);
@@ -31,6 +42,30 @@ import java.util.List;
                     .name(savedUser.getName())
                     .email(savedUser.getEmail())
                     .role(savedUser.getRole().name())
+                    .deviceToken(savedUser.getDeviceToken())
+                    .build();
+        }
+
+        public LoginResponse login(String email, String rawPassword) {
+
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException("Invalid email or password"));
+
+            boolean isPasswordValid = passwordEncoder.matches(
+                    rawPassword,
+                    user.getPassword()
+            );
+
+            if (!isPasswordValid) {
+                throw new ResourceNotFoundException("Invalid email or password");
+            }
+
+            String token = jwtService.generateToken(user);
+
+            return LoginResponse.builder()
+                    .token(token)
+                    .role(user.getRole().name())
                     .build();
         }
 
@@ -45,20 +80,8 @@ import java.util.List;
                     .name(user.getName())
                     .email(user.getEmail())
                     .role(user.getRole().name())
+                    .deviceToken(user.getDeviceToken())
                     .build();
-        }
-
-        public List<UserResponseDTO> getAllUsers() {
-
-            return userRepository.findAll()
-                    .stream()
-                    .map(user -> UserResponseDTO.builder()
-                            .id(user.getId())
-                            .name(user.getName())
-                            .email(user.getEmail())
-                            .role(user.getRole().name())
-                            .build())
-                    .toList();
         }
 
     }

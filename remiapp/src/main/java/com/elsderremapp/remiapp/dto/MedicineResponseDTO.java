@@ -13,4 +13,6 @@ public class MedicineResponseDTO {
     private String time;
     private String frequency;
     private boolean confirmed;
+    private String startDate;
+    private String endDate;
 }

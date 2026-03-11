@@ -13,6 +13,7 @@ import com.elsderremapp.remiapp.repository.CaregiverLinkRepository;
 import com.elsderremapp.remiapp.repository.InviteCodeRepository;
 import com.elsderremapp.remiapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -25,16 +26,21 @@ public class InviteCodeService {
     private final UserRepository userRepository;
     private final CaregiverLinkRepository caregiverLinkRepository;
     private static final int INVITE_EXPIRY_DAYS = 7;
-    //  Generate Invite Code
-    public InviteCodeResponseDTO generateInviteCode(
-            GenerateInviteRequestDTO dto) {
 
-        User elder = userRepository.findById(dto.getElderId())
+    //  Generate Invite Code (Elder Only)
+    public InviteCodeResponseDTO generateInviteCode() {
+
+        String username = SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getName();
+
+        User elder = userRepository.findByEmail(username)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Elder not found"));
+                        new ResourceNotFoundException("User not found"));
 
         if (elder.getRole() != Role.ELDER) {
-            throw new BadRequestException("User is not an elder");
+            throw new BadRequestException("Only elders can generate invite codes");
         }
 
         String code = generateRandomCode();
@@ -54,13 +60,26 @@ public class InviteCodeService {
                 .build();
     }
 
-    // Connect Using Code
+    // Connect Using Code (Caregiver Only)
     public String connectUsingCode(ConnectUsingCodeRequestDTO dto) {
+
+        String username = SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getName();
+
+        User caregiver = userRepository.findByEmail(username)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
+
+        if (caregiver.getRole() != Role.CAREGIVER) {
+            throw new BadRequestException("Only caregivers can connect using code");
+        }
 
         InviteCode inviteCode = inviteCodeRepository
                 .findByCode(dto.getCode())
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Invalid code"));
+                        new ResourceNotFoundException("Invalid invite code"));
 
         if (inviteCode.isUsed()) {
             throw new BadRequestException("Code already used");
@@ -70,19 +89,11 @@ public class InviteCodeService {
             throw new BadRequestException("Code expired");
         }
 
-        User caregiver = userRepository.findById(dto.getCaregiverId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Caregiver not found"));
-
-        if (caregiver.getRole() != Role.CAREGIVER) {
-            throw new BadRequestException("User is not a caregiver");
-        }
-
-        //  Prevent duplicate link
+        // Prevent duplicate linking
         caregiverLinkRepository
                 .findByElderAndCaregiver(inviteCode.getElder(), caregiver)
                 .ifPresent(link -> {
-                    throw new BadRequestException("Already connected");
+                    throw new BadRequestException("Already connected to this elder");
                 });
 
         CaregiverLink link = CaregiverLink.builder()
@@ -99,7 +110,7 @@ public class InviteCodeService {
         return "Caregiver connected successfully!";
     }
 
-    //  Random Code Generator
+    // Random Code Generator
     private String generateRandomCode() {
         String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         StringBuilder sb = new StringBuilder();
@@ -111,4 +122,5 @@ public class InviteCodeService {
 
         return sb.toString();
     }
+
 }

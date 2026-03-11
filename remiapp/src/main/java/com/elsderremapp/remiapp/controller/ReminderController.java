@@ -3,8 +3,10 @@ package com.elsderremapp.remiapp.controller;
 import com.elsderremapp.remiapp.dto.ReminderResponseDTO;
 import com.elsderremapp.remiapp.model.ReminderLog;
 import com.elsderremapp.remiapp.model.ReminderStatus;
+import com.elsderremapp.remiapp.model.User;
 import com.elsderremapp.remiapp.repository.ReminderLogRepository;
 import com.elsderremapp.remiapp.scheduler.ReminderScheduler;
+import com.elsderremapp.remiapp.service.CurrentUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,15 +18,16 @@ import java.util.List;
 public class ReminderController {
     private final ReminderLogRepository reminderLogRepository;
     private final ReminderScheduler reminderScheduler;
+    private final CurrentUserService currentUserService;
 
     /*
      * Get reminders by elder
      */
-    @GetMapping("/elder/{elderId}")
-    public List<ReminderResponseDTO> getRemindersByElder(@PathVariable Long elderId) {
-
+    @GetMapping("/my")
+    public List<ReminderResponseDTO> getRemindersByElder() {
+        User user = currentUserService.getCurrentUser();
         return reminderLogRepository
-                .findByElderIdOrderByScheduledTimeDesc(elderId)
+                .findByElderIdOrderByScheduledTimeDesc(user.getId())
                 .stream()
                 .map(log -> new ReminderResponseDTO(
                         log.getId(),
@@ -38,13 +41,14 @@ public class ReminderController {
     /*
      * Get reminders by status
      */
-    @GetMapping("/elder/{elderId}/status/{status}")
+    @GetMapping("/my/status/{status}")
     public List<ReminderResponseDTO> getRemindersByStatus(
-            @PathVariable Long elderId,
             @PathVariable ReminderStatus status) {
 
+
+        User  user = currentUserService.getCurrentUser();
         return reminderLogRepository
-                .findByElderIdAndStatus(elderId, status)
+                .findByElderIdAndStatus(user.getId(), status)
                 .stream()
                 .map(log -> new ReminderResponseDTO(
                         log.getId(),

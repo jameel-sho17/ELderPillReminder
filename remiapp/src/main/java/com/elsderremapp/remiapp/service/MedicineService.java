@@ -12,6 +12,7 @@ import com.elsderremapp.remiapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -29,15 +30,22 @@ public class MedicineService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("User not found with id " + request.getUserId()));
 
+        LocalDate startDate = parseDate(request.getStartDate());
+        LocalDate endDate = parseDate(request.getEndDate());
+
+        validateDates(startDate, endDate);
+
         Frequency frequency = parseFrequency(request.getFrequency());
 
         Medicine medicine = Medicine.builder()
                 .medicineName(request.getMedicineName())
                 .dosage(request.getDosage())
-                .time(LocalTime.parse(request.getTime()))
+                .time(parseTime(request.getTime()))
                 .frequency(frequency)
-                .confirmed(false)
+                .confirmed(true)
                 .user(user)
+                .startDate(startDate)
+                .endDate(endDate)
                 .build();
 
         return mapToResponse(medicineRepository.save(medicine));
@@ -63,10 +71,17 @@ public class MedicineService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Medicine not found with id " + id));
 
+        LocalDate startDate = parseDate(request.getStartDate());
+        LocalDate endDate = parseDate(request.getEndDate());
+
+        validateDates(startDate, endDate);
+
         medicine.setMedicineName(request.getMedicineName());
         medicine.setDosage(request.getDosage());
-        medicine.setTime(LocalTime.parse(request.getTime()));
+        medicine.setTime(parseTime(request.getTime()));
         medicine.setFrequency(parseFrequency(request.getFrequency()));
+        medicine.setStartDate(startDate);
+        medicine.setEndDate(endDate);
 
         return mapToResponse(medicineRepository.save(medicine));
     }
@@ -83,11 +98,39 @@ public class MedicineService {
 
     // ========================= PRIVATE HELPERS =========================
 
+    private LocalDate parseDate(String date) {
+        try {
+            return LocalDate.parse(date);
+        } catch (Exception e) {
+            throw new BadRequestException("Invalid date format. Use YYYY-MM-DD");
+        }
+    }
+
+    private LocalTime parseTime(String time) {
+        try {
+            return LocalTime.parse(time);
+        } catch (Exception e) {
+            throw new BadRequestException("Invalid time format. Use HH:mm");
+        }
+    }
+
+    private void validateDates(LocalDate startDate, LocalDate endDate) {
+
+        if (endDate.isBefore(startDate)) {
+            throw new BadRequestException("End date cannot be before start date");
+        }
+    }
+
     private Frequency parseFrequency(String frequencyValue) {
+
+        if (frequencyValue == null) {
+            throw new BadRequestException("Frequency cannot be null");
+        }
+
         try {
             return Frequency.valueOf(frequencyValue.toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Invalid frequency value. Use DAILY / WEEKLY / MONTHLY");
+            throw new BadRequestException("Invalid frequency. Use DAILY, WEEKLY, or MONTHLY");
         }
     }
 
@@ -100,7 +143,8 @@ public class MedicineService {
                 .time(medicine.getTime().toString())
                 .frequency(medicine.getFrequency().name())
                 .confirmed(medicine.isConfirmed())
+                .startDate(medicine.getStartDate().toString())
+                .endDate(medicine.getEndDate().toString())
                 .build();
     }
-
 }
