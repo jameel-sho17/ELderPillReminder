@@ -23,8 +23,7 @@ import java.util.List;
 public class UserController {
     private final UserService userService;
     private final CurrentUserService  currentUserService;
-    private final UserRepository userRepository;
-    private final MedicineRepository medicineRepository;
+
 
     @GetMapping("/me")
     public ResponseEntity<UserResponseDTO> getCurrentUser() {

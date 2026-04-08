@@ -19,7 +19,7 @@ public class CaregiverLinkController {
     private final CaregiverLinkService caregiverLinkService;
     private final CurrentUserService currentUserService;
 
-    @GetMapping("/my-elders")
+    @GetMapping("/my-caregivers")
     public ResponseEntity<List<CaregiverLinkResponseDTO>>
     getCaregiversForElder() {
         User user = currentUserService.getCurrentUser();
@@ -28,7 +28,7 @@ public class CaregiverLinkController {
         );
     }
 
-    @GetMapping("/my-caregivers")
+    @GetMapping("/my-elders")
     public ResponseEntity<List<CaregiverLinkResponseDTO>>
     getEldersForCaregiver() {
         User user = currentUserService.getCurrentUser();

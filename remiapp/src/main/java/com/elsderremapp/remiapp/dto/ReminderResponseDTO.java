@@ -11,7 +11,7 @@ public class ReminderResponseDTO {
     private Long id;
     private Long medicineId;
     private String medicineName;
-    private LocalDateTime scheduledTime;
+    private String scheduledTime;
     private ReminderStatus status;
 
 

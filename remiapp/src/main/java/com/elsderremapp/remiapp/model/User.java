@@ -32,6 +32,7 @@ public class User {
 
     // Firebase device token
  //   @Column(name = "device_token")
+    @Column(length = 500)
     private String deviceToken;
 
     // Elder -> Medicines
@@ -42,6 +43,9 @@ public class User {
     @OneToMany(mappedBy = "elder", cascade = CascadeType.ALL)
     private List<HealthData> healthDataList;
 
-
+    // ADD this mapping
+    @ManyToOne
+    @JoinColumn(name ="caregiver_id")
+    private User caregiver;
 
 }

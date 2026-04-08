@@ -1,5 +1,6 @@
 package com.elsderremapp.remiapp.controller;
 
+import com.elsderremapp.remiapp.dto.CaregiverLinkResponseDTO;
 import com.elsderremapp.remiapp.dto.ConnectUsingCodeRequestDTO;
 import com.elsderremapp.remiapp.dto.GenerateInviteRequestDTO;
 import com.elsderremapp.remiapp.dto.InviteCodeResponseDTO;
@@ -21,8 +22,7 @@ public class InviteCodeController {
     // Only ELDER can generate code
     @PreAuthorize("hasRole('ELDER')")
     @PostMapping("/generate")
-    public ResponseEntity<InviteCodeResponseDTO> generateCode(
-            @RequestBody GenerateInviteRequestDTO dto) {
+    public ResponseEntity<InviteCodeResponseDTO> generateCode() {
 
         return ResponseEntity.ok(
                 inviteCodeService.generateInviteCode()
@@ -32,7 +32,7 @@ public class InviteCodeController {
     // Only CAREGIVER can connect
     @PreAuthorize("hasRole('CAREGIVER')")
     @PostMapping("/connect")
-    public ResponseEntity<String> connectUsingCode(
+    public ResponseEntity<CaregiverLinkResponseDTO> connectUsingCode(
             @RequestBody ConnectUsingCodeRequestDTO dto) {
 
         return ResponseEntity.ok(

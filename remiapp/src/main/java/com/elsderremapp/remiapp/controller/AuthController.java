@@ -37,7 +37,8 @@ public class AuthController {
         return ResponseEntity.ok(
                 userService.login(
                         request.getEmail(),
-                        request.getPassword()
+                        request.getPassword(),
+                        request.getDeviceToken()
                 )
         );
     }

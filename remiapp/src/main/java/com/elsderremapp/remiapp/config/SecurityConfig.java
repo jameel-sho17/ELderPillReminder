@@ -78,7 +78,7 @@ public class SecurityConfig {
     }
 
     /**
-     * 🔑 Authentication Provider (uses CustomUserDetailsService)
+     *  Authentication Provider (uses CustomUserDetailsService)
      */
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
@@ -89,7 +89,7 @@ public class SecurityConfig {
     }
 
     /**
-     * 🔐 Password Encoder
+     *  Password Encoder
      */
     @Bean
     public PasswordEncoder passwordEncoder()
@@ -98,7 +98,7 @@ public class SecurityConfig {
     }
 
     /**
-     * 🔐 Authentication Manager (used in login service)
+     *  Authentication Manager (used in login service)
      */
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {

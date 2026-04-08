@@ -47,7 +47,7 @@ public class RelationshipValidationService {
             caregiverLinkRepository
                     .findByElderAndCaregiver(elder, loggedInUser)
                     .orElseThrow(() ->
-                            new BadRequestException("You are not linked to this elder"));
+                            new BadRequestException("You are not linked to any elder"));
 
             return;
         }

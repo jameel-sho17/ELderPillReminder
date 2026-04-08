@@ -5,6 +5,7 @@ import com.elsderremapp.remiapp.model.ReminderLog;
 import com.elsderremapp.remiapp.model.ReminderStatus;
 import com.elsderremapp.remiapp.repository.MedicineRepository;
 import com.elsderremapp.remiapp.repository.ReminderLogRepository;
+import com.elsderremapp.remiapp.service.FirebaseService;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -24,11 +25,12 @@ public class ReminderScheduler {
 
     private final MedicineRepository medicineRepository;
     private final ReminderLogRepository reminderLogRepository;
+    private final FirebaseService firebaseService;
 
     /*
-     *  Create reminders at exact medicine time
+     * Generate reminder exactly at medicine time
      */
-    @Scheduled(cron = "0 * * * * *")// every minute
+    @Scheduled(cron = "0 * * * * *") // every minute
     @Transactional
     public void generateReminders() {
 
@@ -36,65 +38,91 @@ public class ReminderScheduler {
                 .withSecond(0)
                 .withNano(0);
 
+        LocalDate today = now.toLocalDate();
+
         List<Medicine> medicines = medicineRepository.findAll();
 
         for (Medicine medicine : medicines) {
 
+            // ✅ check date range
+            if (!isWithinDateRange(medicine, today)) {
+                continue;
+            }
+
+            // ✅ check frequency match
+            if (!shouldTriggerToday(medicine, today)) {
+                continue;
+            }
+
             LocalDateTime scheduledDateTime =
-                    LocalDateTime.of(now.toLocalDate(), medicine.getTime());
+                    LocalDateTime.of(today, medicine.getTime());
 
-            boolean alreadyExists =
-                    reminderLogRepository
-                            .existsByMedicineIdAndScheduledTimeBetween(
-                                    medicine.getId(),
-                                    scheduledDateTime.minusMinutes(1),
-                                    scheduledDateTime.plusMinutes(1)
-                            );
+            // ✅ prevent duplicate reminders
+            if (!alreadyLogged(medicine.getId(), scheduledDateTime)
+                    && scheduledDateTime.equals(now)) {
 
-            if (!alreadyExists &&
-                    scheduledDateTime.equals(now)) {
-
-                ReminderLog log = ReminderLog.builder()
-                        .elder(medicine.getUser())  //  FIXED
+                ReminderLog reminderLog = ReminderLog.builder()
+                        .elder(medicine.getUser())
                         .medicine(medicine)
                         .scheduledTime(scheduledDateTime)
                         .status(ReminderStatus.PENDING)
                         .build();
 
-                reminderLogRepository.save(log);
-                // 🔜 Future:
-                // firebaseService.notifyElder(logEntry);
+                reminderLogRepository.save(reminderLog);
+
+                log.info("Reminder created for medicine: {}",
+                        medicine.getMedicineName());
+
+                // 🔜 Next step (Firebase integration)
+                if(medicine.getUser().getDeviceToken()!=null) {
+                    firebaseService.notifyElder(reminderLog);
+                }
             }
         }
     }
 
+
     /*
-     *  Mark reminders MISSED after 15 minutes
+     * Mark reminders MISSED after 30 minutes
      */
     @Scheduled(cron = "0 * * * * *")
-    // every minute
     @Transactional
     public void markMissedReminders() {
 
-        LocalDateTime now = LocalDateTime.now().withSecond(0).withNano(0);
+        LocalDateTime now = LocalDateTime.now()
+                .withSecond(0)
+                .withNano(0);
 
         List<ReminderLog> pendingReminders =
-                reminderLogRepository.findByStatusAndScheduledTimeBefore(ReminderStatus.PENDING,now);
+                reminderLogRepository
+                        .findByStatusAndScheduledTimeBefore(
+                                ReminderStatus.PENDING,
+                                now.minusMinutes(2)
+                        );
 
-        for (ReminderLog log : pendingReminders) {
+        for (ReminderLog reminderLog : pendingReminders) {
 
-            if (log.getScheduledTime().isBefore(now.minusMinutes(30))) {
+            reminderLog.setStatus(ReminderStatus.MISSED);
 
-                log.setStatus(ReminderStatus.MISSED);
-                reminderLogRepository.save(log);
-            }
+            reminderLogRepository.save(reminderLog);
+
+            log.info("Reminder marked MISSED for medicine: {}",
+                    reminderLog.getMedicine().getMedicineName());
+
+            // 🔜 Next step (Firebase integration)
+                firebaseService.notifyCaregiver(reminderLog);
+                log.info("Sending Miised alert to caregiver ");
         }
+    }
 
-            //  Future:
-            // firebaseService.notifyCaregiver(reminder);
-        }
 
-    private boolean isWithinDateRange(Medicine medicine, LocalDate today) {
+    /*
+     * Check medicine active date range
+     */
+    private boolean isWithinDateRange(
+            Medicine medicine,
+            LocalDate today
+    ) {
 
         if (medicine.getStartDate() != null &&
                 today.isBefore(medicine.getStartDate())) {
@@ -109,7 +137,18 @@ public class ReminderScheduler {
         return true;
     }
 
-    private boolean shouldTriggerToday(Medicine medicine, LocalDate today) {
+
+    /*
+     * Check frequency match
+     */
+    private boolean shouldTriggerToday(
+            Medicine medicine,
+            LocalDate today
+    ) {
+
+        if (medicine.getFrequency() == null) {
+            return false;
+        }
 
         switch (medicine.getFrequency()) {
 
@@ -117,32 +156,35 @@ public class ReminderScheduler {
                 return true;
 
             case WEEKLY:
-                return medicine.getStartDate().getDayOfWeek()
-                        == today.getDayOfWeek();
+                return medicine.getStartDate() != null &&
+                        medicine.getStartDate()
+                                .getDayOfWeek()
+                                .equals(today.getDayOfWeek());
 
             case MONTHLY:
-                return medicine.getStartDate().getDayOfMonth()
-                        == today.getDayOfMonth();
+                return medicine.getStartDate() != null &&
+                        medicine.getStartDate()
+                                .getDayOfMonth() == today.getDayOfMonth();
 
             default:
                 return false;
         }
     }
 
-    private boolean alreadyLogged(Long medicineId, LocalDateTime scheduledTime) {
 
-        LocalDateTime startOfMinute = scheduledTime;
-        LocalDateTime endOfMinute = scheduledTime
-                .withSecond(59)
-                .withNano(999999999);
-
+    /*
+     * Prevent duplicate reminder creation
+     */
+    private boolean alreadyLogged(
+            Long medicineId,
+            LocalDateTime scheduledTime
+    ) {
 
         return reminderLogRepository
                 .existsByMedicineIdAndScheduledTimeBetween(
                         medicineId,
-                        scheduledTime,
+                        scheduledTime.minusMinutes(1),
                         scheduledTime.plusMinutes(1)
                 );
-
     }
 }

@@ -8,7 +8,6 @@ public class MedicineRequestDTO {
     private String dosage;
     private String time;
     private String frequency;
-    private Long userId;
     private String startDate;
     private String endDate;
 }

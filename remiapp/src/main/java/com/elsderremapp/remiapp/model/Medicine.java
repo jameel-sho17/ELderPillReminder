@@ -6,6 +6,7 @@ import com.elsderremapp.remiapp.model.User;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 
 @Entity
@@ -36,4 +37,13 @@ public class Medicine {
     private LocalDate startDate;
 
     private LocalDate endDate;
+
+    // ✅ ADD THIS BLOCK
+    @OneToMany(
+            mappedBy = "medicine",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<ReminderLog> reminderLogs;
+
 }

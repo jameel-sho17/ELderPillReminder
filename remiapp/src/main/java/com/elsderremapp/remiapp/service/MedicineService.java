@@ -11,6 +11,7 @@ import com.elsderremapp.remiapp.repository.MedicineRepository;
 import com.elsderremapp.remiapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -23,14 +24,14 @@ public class MedicineService {
     private final MedicineRepository medicineRepository;
     private final UserRepository userRepository;
 
-    // ========================= ADD MEDICINE =========================
-    public MedicineResponseDTO addMedicine(MedicineRequestDTO request) {
+    // ================= ADD MEDICINE =================
 
-        User user = userRepository.findById(request.getUserId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("User not found with id " + request.getUserId()));
+    public MedicineResponseDTO addMedicine(
+            MedicineRequestDTO request,
+            User user) {
 
         LocalDate startDate = parseDate(request.getStartDate());
+
         LocalDate endDate = parseDate(request.getEndDate());
 
         validateDates(startDate, endDate);
@@ -42,99 +43,155 @@ public class MedicineService {
                 .dosage(request.getDosage())
                 .time(parseTime(request.getTime()))
                 .frequency(frequency)
-                .confirmed(true)
+                .confirmed(false)
                 .user(user)
                 .startDate(startDate)
                 .endDate(endDate)
                 .build();
 
-        return mapToResponse(medicineRepository.save(medicine));
+        return mapToResponse(
+                medicineRepository.save(medicine)
+        );
     }
 
-    // ========================= GET MEDICINES =========================
+
+    // ================= GET MEDICINES =================
+
     public List<MedicineResponseDTO> getMedicines(Long userId) {
 
-        userRepository.findById(userId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("User not found with id " + userId));
-
-        return medicineRepository.findByUserId(userId)
+        return medicineRepository
+                .findByUserId(userId)
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
-    // ========================= UPDATE MEDICINE =========================
-    public MedicineResponseDTO updateMedicine(Long id, MedicineRequestDTO request) {
 
-        Medicine medicine = medicineRepository.findById(id)
+    // ================= UPDATE MEDICINE =================
+
+    public MedicineResponseDTO updateMedicine(
+            Long id,
+            MedicineRequestDTO request,
+            User user) {
+
+        Medicine medicine = medicineRepository
+                .findByIdAndUserId(id, user.getId())
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Medicine not found with id " + id));
+                        new ResourceNotFoundException(
+                                "Medicine not found or access denied"
+                        ));
 
         LocalDate startDate = parseDate(request.getStartDate());
+
         LocalDate endDate = parseDate(request.getEndDate());
 
         validateDates(startDate, endDate);
 
         medicine.setMedicineName(request.getMedicineName());
+
         medicine.setDosage(request.getDosage());
+
         medicine.setTime(parseTime(request.getTime()));
+
         medicine.setFrequency(parseFrequency(request.getFrequency()));
+
         medicine.setStartDate(startDate);
+
         medicine.setEndDate(endDate);
 
-        return mapToResponse(medicineRepository.save(medicine));
+        return mapToResponse(
+                medicineRepository.save(medicine)
+        );
     }
 
-    // ========================= DELETE =========================
-    public void deleteMedicine(Long id) {
 
-        if (!medicineRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Medicine not found with id " + id);
-        }
+    // ================= DELETE MEDICINE =================
 
-        medicineRepository.deleteById(id);
+    public void deleteMedicine(Long id, User user) {
+
+        Medicine medicine = medicineRepository
+                .findByIdAndUserId(id, user.getId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Medicine not found or access denied"
+                        ));
+
+        medicineRepository.delete(medicine);
     }
 
-    // ========================= PRIVATE HELPERS =========================
+
+    // ================= DATE PARSER =================
 
     private LocalDate parseDate(String date) {
+
         try {
+
             return LocalDate.parse(date);
+
         } catch (Exception e) {
-            throw new BadRequestException("Invalid date format. Use YYYY-MM-DD");
+
+            throw new BadRequestException(
+                    "Invalid date format. Use YYYY-MM-DD"
+            );
         }
     }
+
+
+    // ================= TIME PARSER =================
 
     private LocalTime parseTime(String time) {
+
         try {
+
             return LocalTime.parse(time);
+
         } catch (Exception e) {
-            throw new BadRequestException("Invalid time format. Use HH:mm");
+
+            throw new BadRequestException(
+                    "Invalid time format. Use HH:mm"
+            );
         }
     }
 
-    private void validateDates(LocalDate startDate, LocalDate endDate) {
+
+    // ================= DATE VALIDATION =================
+
+    private void validateDates(
+            LocalDate startDate,
+            LocalDate endDate) {
 
         if (endDate.isBefore(startDate)) {
-            throw new BadRequestException("End date cannot be before start date");
+
+            throw new BadRequestException(
+                    "End date cannot be before start date"
+            );
         }
     }
+
+
+    // ================= FREQUENCY PARSER =================
 
     private Frequency parseFrequency(String frequencyValue) {
 
-        if (frequencyValue == null) {
-            throw new BadRequestException("Frequency cannot be null");
-        }
-
         try {
-            return Frequency.valueOf(frequencyValue.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Invalid frequency. Use DAILY, WEEKLY, or MONTHLY");
+
+            return Frequency.valueOf(
+                    frequencyValue.toUpperCase()
+            );
+
+        } catch (Exception e) {
+
+            throw new BadRequestException(
+                    "Invalid frequency. Use DAILY, WEEKLY, MONTHLY"
+            );
         }
     }
 
-    private MedicineResponseDTO mapToResponse(Medicine medicine) {
+
+    // ================= RESPONSE MAPPER =================
+
+    private MedicineResponseDTO mapToResponse(
+            Medicine medicine) {
 
         return MedicineResponseDTO.builder()
                 .id(medicine.getId())
@@ -147,4 +204,64 @@ public class MedicineService {
                 .endDate(medicine.getEndDate().toString())
                 .build();
     }
+
+    //NEW
+    private final OcrService ocrService;
+
+    public MedicineResponseDTO uploadPrescriptionMedicine(
+
+            MultipartFile file,
+            String time,
+            String frequencyValue,
+            String startDateValue,
+            String endDateValue,
+            User user
+
+    ) throws Exception {
+
+        var extractedData = ocrService.extractMedicine(file);
+
+        if (extractedData.getMedicineName().equals("Not detected")) {
+
+            throw new BadRequestException(
+                    "Medicine name could not be detected from image"
+            );
+        }
+
+
+        LocalDate startDate = parseDate(startDateValue);
+
+        LocalDate endDate = parseDate(endDateValue);
+
+        validateDates(startDate, endDate);
+
+
+        Medicine medicine = Medicine.builder()
+
+                .medicineName(extractedData.getMedicineName())
+
+                .dosage(extractedData.getDosage())
+
+                .time(parseTime(time))
+
+                .frequency(parseFrequency(frequencyValue))
+
+                .confirmed(true)
+
+                .user(user)
+
+                .startDate(startDate)
+
+                .endDate(endDate)
+
+                .build();
+
+
+        return mapToResponse(
+
+                medicineRepository.save(medicine)
+
+        );
+    }
+
 }

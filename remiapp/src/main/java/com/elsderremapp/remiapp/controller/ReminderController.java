@@ -25,28 +25,33 @@ public class ReminderController {
      */
     @GetMapping("/my")
     public List<ReminderResponseDTO> getRemindersByElder() {
+
         User user = currentUserService.getCurrentUser();
+
         return reminderLogRepository
                 .findByElderIdOrderByScheduledTimeDesc(user.getId())
                 .stream()
                 .map(log -> new ReminderResponseDTO(
                         log.getId(),
                         log.getMedicine().getId(),
-                        log.getMedicine().getMedicineName(), // ✅ FIXED
-                        log.getScheduledTime(),
+                        log.getMedicine().getMedicineName(),
+                        log.getScheduledTime().toString(),
                         log.getStatus()
                 ))
                 .toList();
     }
+
+
     /*
      * Get reminders by status
      */
     @GetMapping("/my/status/{status}")
     public List<ReminderResponseDTO> getRemindersByStatus(
-            @PathVariable ReminderStatus status) {
+            @PathVariable ReminderStatus status
+    ) {
 
+        User user = currentUserService.getCurrentUser();
 
-        User  user = currentUserService.getCurrentUser();
         return reminderLogRepository
                 .findByElderIdAndStatus(user.getId(), status)
                 .stream()
@@ -54,26 +59,33 @@ public class ReminderController {
                         log.getId(),
                         log.getMedicine().getId(),
                         log.getMedicine().getMedicineName(),
-                        log.getScheduledTime(),
+                        log.getScheduledTime().toString(),
                         log.getStatus()
                 ))
                 .toList();
     }
+
+
     /*
-     * Manually trigger reminder generation (Testing only)
+     * Manual scheduler trigger (Testing only)
      */
     @PostMapping("/trigger/generate")
     public String triggerGenerate() {
+
         reminderScheduler.generateReminders();
+
         return "Reminder generation triggered manually.";
     }
 
+
     /*
-     * Manually trigger missed check (Testing only)
+     * Manual missed-check trigger (Testing only)
      */
     @PostMapping("/trigger/missed")
     public String triggerMissed() {
+
         reminderScheduler.markMissedReminders();
+
         return "Missed reminder check triggered manually.";
     }
  }

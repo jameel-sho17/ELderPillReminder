@@ -22,35 +22,43 @@ import java.util.List;
         private final UserRepository userRepository;
         private final PasswordEncoder passwordEncoder;
         private final JwtService jwtService;
+
+        // ================= REGISTER USER =================
+
         public UserResponseDTO registerUser(UserRequestDTO request) {
+
+            // ✅ prevent duplicate email registration
+            if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+                throw new RuntimeException("Email already registered");
+            }
 
             User user = User.builder()
                     .name(request.getName())
                     .email(request.getEmail())
-
-                    // 🔐 ENCRYPT PASSWORD HERE
                     .password(passwordEncoder.encode(request.getPassword()))
-
                     .role(request.getRole())
-                    .deviceToken(request.getDeviceToken())
+                    .deviceToken(request.getDeviceToken()) // Firebase token stored
                     .build();
 
             User savedUser = userRepository.save(user);
 
-            return UserResponseDTO.builder()
-                    .id(savedUser.getId())
-                    .name(savedUser.getName())
-                    .email(savedUser.getEmail())
-                    .role(savedUser.getRole().name())
-                    .deviceToken(savedUser.getDeviceToken())
-                    .build();
+            return mapToResponse(savedUser);
         }
 
-        public LoginResponse login(String email, String rawPassword) {
+
+        // ================= LOGIN USER =================
+
+        public LoginResponse login(
+                String email,
+                String rawPassword,
+                String deviceToken // 🔥 Firebase token from mobile app
+        ) {
 
             User user = userRepository.findByEmail(email)
                     .orElseThrow(() ->
-                            new ResourceNotFoundException("Invalid email or password"));
+                            new ResourceNotFoundException(
+                                    "Invalid email or password"
+                            ));
 
             boolean isPasswordValid = passwordEncoder.matches(
                     rawPassword,
@@ -58,7 +66,17 @@ import java.util.List;
             );
 
             if (!isPasswordValid) {
-                throw new ResourceNotFoundException("Invalid email or password");
+                throw new ResourceNotFoundException(
+                        "Invalid email or password"
+                );
+            }
+
+            // ✅ Update Firebase device token every login
+            if (deviceToken != null && !deviceToken.isBlank()) {
+
+                user.setDeviceToken(deviceToken);
+
+                userRepository.save(user);
             }
 
             String token = jwtService.generateToken(user);
@@ -66,22 +84,34 @@ import java.util.List;
             return LoginResponse.builder()
                     .token(token)
                     .role(user.getRole().name())
+                    .userId(user.getId()) // helpful for frontend usage
                     .build();
         }
+
+
+        // ================= GET USER BY ID =================
 
         public UserResponseDTO getUserById(Long id) {
 
             User user = userRepository.findById(id)
                     .orElseThrow(() ->
-                            new ResourceNotFoundException("User not found with id " + id));
+                            new ResourceNotFoundException(
+                                    "User not found with id " + id
+                            ));
+
+            return mapToResponse(user);
+        }
+
+
+        // ================= RESPONSE MAPPER =================
+
+        private UserResponseDTO mapToResponse(User user) {
 
             return UserResponseDTO.builder()
                     .id(user.getId())
                     .name(user.getName())
                     .email(user.getEmail())
                     .role(user.getRole().name())
-                    .deviceToken(user.getDeviceToken())
                     .build();
         }
-
     }

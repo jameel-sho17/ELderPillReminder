@@ -4,6 +4,8 @@ import com.elsderremapp.remiapp.dto.ReminderLogRequestDTO;
 import com.elsderremapp.remiapp.dto.ReminderLogResponseDTO;
 import com.elsderremapp.remiapp.model.ReminderLog;
 import com.elsderremapp.remiapp.model.ReminderStatus;
+import com.elsderremapp.remiapp.model.User;
+import com.elsderremapp.remiapp.service.CurrentUserService;
 import com.elsderremapp.remiapp.service.ReminderLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -15,19 +17,38 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class ReminderLogController {
     private final ReminderLogService reminderLogService;
+    private final CurrentUserService currentUserService;
 
+    // ================= CREATE REMINDER LOG =================
     @PostMapping
-    public ReminderLogResponseDTO createLog(
-            @RequestBody ReminderLogRequestDTO request) {
+    public ReminderLogResponseDTO createReminderLog(
+            @RequestBody ReminderLogRequestDTO request
+    ) {
 
-        return reminderLogService.createLog(request);
+        User user = currentUserService.getCurrentUser();
+
+        return reminderLogService.createLog(
+                request,
+                user
+        );
     }
 
+
+    /*
+     * UPDATE STATUS
+     */
     @PatchMapping("/{logId}")
     public ReminderLogResponseDTO updateStatus(
             @PathVariable Long logId,
-            @RequestParam String status) {
+            @RequestParam ReminderStatus status
+    ) {
 
-        return reminderLogService.updateStatus(logId, status);
+        User user = currentUserService.getCurrentUser();
+
+        return reminderLogService.updateStatus(
+                logId,
+                status,
+                user
+        );
     }
 }

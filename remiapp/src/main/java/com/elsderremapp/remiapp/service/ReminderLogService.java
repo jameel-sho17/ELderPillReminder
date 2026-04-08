@@ -2,6 +2,7 @@ package com.elsderremapp.remiapp.service;
 
 import com.elsderremapp.remiapp.dto.ReminderLogRequestDTO;
 import com.elsderremapp.remiapp.dto.ReminderLogResponseDTO;
+import com.elsderremapp.remiapp.exception.BadRequestException;
 import com.elsderremapp.remiapp.exception.ResourceNotFoundException;
 import com.elsderremapp.remiapp.model.Medicine;
 import com.elsderremapp.remiapp.model.ReminderLog;
@@ -20,59 +21,103 @@ import java.time.LocalDateTime;
 public class ReminderLogService {
 
     private final ReminderLogRepository reminderLogRepository;
-    private final UserRepository userRepository;
     private final MedicineRepository medicineRepository;
 
-    // ========================= CREATE LOG =========================
-    public ReminderLogResponseDTO createLog(ReminderLogRequestDTO request) {
+    // ================= CREATE LOG =================
+    public ReminderLogResponseDTO createLog(
+            ReminderLogRequestDTO request,
+            User user
+    ) {
 
-        User elder = userRepository.findById(request.getElderId())
-                .orElseThrow(() -> new ResourceNotFoundException("Elder not found with id " + request.getElderId()));
+        Medicine medicine = medicineRepository
+                .findByIdAndUserId(
+                        request.getMedicineId(),
+                        user.getId()
+                )
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Medicine not found or access denied"
+                        ));
 
-        Medicine medicine = medicineRepository.findById(request.getMedicineId())
-                .orElseThrow(() -> new ResourceNotFoundException("Medicine not found with id " + request.getMedicineId()));
+        LocalDateTime scheduledTime;
 
-        ReminderLog log = ReminderLog.builder()
-                .elder(elder)
+        try {
+
+            scheduledTime =
+                    LocalDateTime.parse(request.getScheduledTime());
+
+        } catch (Exception e) {
+
+            throw new BadRequestException(
+                    "Invalid datetime format. Use YYYY-MM-DDTHH:mm:ss"
+            );
+        }
+
+        ReminderLog reminderLog = ReminderLog.builder()
+                .elder(user)
                 .medicine(medicine)
-                .scheduledTime(LocalDateTime.parse(request.getScheduledTime()))
+                .scheduledTime(scheduledTime)
                 .status(ReminderStatus.PENDING)
                 .build();
 
-        return mapToResponse(reminderLogRepository.save(log));
+        return mapToResponse(
+                reminderLogRepository.save(reminderLog)
+        );
     }
 
-    // ========================= UPDATE STATUS =========================
-    public ReminderLogResponseDTO updateStatus(Long logId, String statusValue) {
 
-        ReminderLog log = reminderLogRepository.findById(logId)
-                .orElseThrow(() -> new ResourceNotFoundException("Log not found with id " + logId));
+    /*
+     * UPDATE STATUS (ENUM SAFE VERSION)
+     */
+    public ReminderLogResponseDTO updateStatus(
+            Long logId,
+            ReminderStatus status,
+            User user
+    ) {
 
-        ReminderStatus status;
+        ReminderLog log = reminderLogRepository
+                .findById(logId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Reminder log not found"
+                        ));
 
-        try {
-            status = ReminderStatus.valueOf(statusValue.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Invalid status value. Use PENDING / TAKEN / MISSED");
+        if (!log.getElder().getId().equals(user.getId())) {
+
+            throw new BadRequestException(
+                    "You cannot modify this reminder"
+            );
         }
 
         log.setStatus(status);
 
         if (status == ReminderStatus.TAKEN) {
+
             log.setTakenTime(LocalDateTime.now());
         }
 
-        return mapToResponse(reminderLogRepository.save(log));
+        return mapToResponse(
+                reminderLogRepository.save(log)
+        );
     }
 
-    // ========================= MAPPING =========================
-    private ReminderLogResponseDTO mapToResponse(ReminderLog log) {
+
+    /*
+     * RESPONSE DTO MAPPER
+     */
+    private ReminderLogResponseDTO mapToResponse(
+            ReminderLog log
+    ) {
 
         return ReminderLogResponseDTO.builder()
                 .id(log.getId())
                 .scheduledTime(log.getScheduledTime().toString())
                 .status(log.getStatus().name())
-                .takenTime(log.getTakenTime() != null ? log.getTakenTime().toString() : null)
+                .takenTime(
+                        log.getTakenTime() != null
+                                ? log.getTakenTime().toString()
+                                : null
+                )
                 .build();
     }
 }

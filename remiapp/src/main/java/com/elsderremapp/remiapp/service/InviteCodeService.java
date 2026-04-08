@@ -1,5 +1,6 @@
 package com.elsderremapp.remiapp.service;
 
+import com.elsderremapp.remiapp.dto.CaregiverLinkResponseDTO;
 import com.elsderremapp.remiapp.dto.ConnectUsingCodeRequestDTO;
 import com.elsderremapp.remiapp.dto.GenerateInviteRequestDTO;
 import com.elsderremapp.remiapp.dto.InviteCodeResponseDTO;
@@ -61,7 +62,7 @@ public class InviteCodeService {
     }
 
     // Connect Using Code (Caregiver Only)
-    public String connectUsingCode(ConnectUsingCodeRequestDTO dto) {
+    public CaregiverLinkResponseDTO connectUsingCode(ConnectUsingCodeRequestDTO dto) {
 
         String username = SecurityContextHolder
                 .getContext()
@@ -107,7 +108,14 @@ public class InviteCodeService {
         inviteCode.setUsed(true);
         inviteCodeRepository.save(inviteCode);
 
-        return "Caregiver connected successfully!";
+        return CaregiverLinkResponseDTO.builder()
+                .id(link.getId())
+                .elderId(link.getElder().getId())
+                .elderName(link.getElder().getName())
+                .caregiverId(link.getCaregiver().getId())
+                .caregiverName(link.getCaregiver().getName())
+                .linkedAt(link.getLinkedAt().toString())
+                .build();
     }
 
     // Random Code Generator

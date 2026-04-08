@@ -10,5 +10,6 @@ import java.util.Optional;
 
 public interface MedicineRepository extends JpaRepository<Medicine,Long> {
     List<Medicine> findByUserId(Long userId);
+    Optional<Medicine> findByIdAndUserId(Long id, Long userId);
     List<Medicine> findByTimeAndConfirmedTrue(LocalTime time);
 }
